@@ -104,6 +104,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
         meta: { 
           title: 'OAuth Callback',
           sidebarAndHeader: "none",
+          hideFromSearchEngines: true,
           baseUrl: adminforth.config.baseUrl,
         },
       }
