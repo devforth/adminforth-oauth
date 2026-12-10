@@ -275,10 +275,14 @@ export default class OAuthPlugin extends AdminForthPlugin {
     }
   }
 
+  // EQ may match by collation (e.g. accent-insensitive MySQL finds admin@corp.com for admin@cörp.com), so the stored address must equal the given one
+  private async findUserByEmail(email: string) {
+    const user = await this.adminforth.resource(this.resource.resourceId).get(Filters.EQ(this.options.emailField, email));
+    return user && user[this.options.emailField].toLowerCase() === email.toLowerCase() ? user : null;
+  }
+
   async doLogin(email: string, response: any, extra: HttpExtra): Promise<{ error?: string; allowedLogin: boolean; redirectTo?: string; }> {
-    const user = await this.adminforth.resource(this.resource.resourceId).get([
-      Filters.EQ(this.options.emailField, email)
-    ]);
+    const user = await this.findUserByEmail(email);
 
     if (!user) {
       return { error: 'User not found', allowedLogin: false };
@@ -453,17 +457,13 @@ export default class OAuthPlugin extends AdminForthPlugin {
             ) : null;
 
             if (!user && userInfo.email) {
-              user = await this.adminforth.resource(this.resource.resourceId).get(
-                Filters.EQ(this.options.emailField, userInfo.email)
-              );
+              user = await this.findUserByEmail(userInfo.email);
               if (user) {
                 await externalIdentityStore.createOrUpdate(user[this.userPrimaryKeyField], identityPayload!);
               }
             }
           } else if (userInfo.email) {
-            user = await this.adminforth.resource(this.resource.resourceId).get(
-              Filters.EQ(this.options.emailField, userInfo.email)
-            );
+            user = await this.findUserByEmail(userInfo.email);
           }
 
           if (!user) {
