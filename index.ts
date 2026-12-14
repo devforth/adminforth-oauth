@@ -190,10 +190,13 @@ export default class OAuthPlugin extends AdminForthPlugin {
     return new URL(url, internalApiOrigin).toString();
   }
 
-  private async getAdminUserFromCookies(cookies: Array<{ key: string; value: string }>) {
-    const brandSlug = this.adminforth.config.customization.brandNameSlug;
-    const jwt = cookies.find(({ key }) => key === `adminforth_${brandSlug}_jwt`)?.value;
-    return jwt ? await this.adminforth.auth.verify(jwt, 'auth') : null;
+  // runs adminUserAuthorize hooks too, so a session revoked by e.g. user-sessions is refused here
+  private async getAdminUserFromCookies(extra: HttpExtra) {
+    const result = await this.adminforth.auth.authorizeByCookies({ cookies: extra.cookies, response: extra.response, extra });
+    if (result.status === 'verifyFailed') {
+      throw result.error;
+    }
+    return result.status === 'ok' ? result.adminUser : null;
   }
 
   private async syncUserProfile(user: any, userInfo: OAuth2UserInfo, server: IHttpServer) {
@@ -440,7 +443,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
               return { error: 'External identities are not configured' };
             }
 
-            const adminUser = await this.getAdminUserFromCookies(cookies as any);
+            const adminUser = await this.getAdminUserFromCookies({ headers, cookies, requestUrl, query, body: {}, response });
             if (!adminUser) {
               return { error: 'Unauthorized by AdminForth' };
             }
