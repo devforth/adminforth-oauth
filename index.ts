@@ -331,6 +331,10 @@ export default class OAuthPlugin extends AdminForthPlugin {
       server.endpoint({
         method: 'POST',
         path: '/oauth/external-identities',
+        agent: {
+          onlyReadsData: true,
+          callsExternalServices: false,
+        },
         handler: async ({ adminUser }) => {
           return externalIdentityStore.connectedAccounts(adminUser!.pk, this.options.adapters);
         },
