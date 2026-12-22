@@ -202,7 +202,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
   private async syncUserProfile(user: any, userInfo: OAuth2UserInfo, server: IHttpServer) {
     if (this.options.userFullNameField && userInfo.fullName) {
       const userFullName = user[this.options.userFullNameField];
-      if (userFullName && userFullName !== userInfo.fullName) {
+      if (!userFullName || userFullName === this.options.openSignup.defaultFieldValues[this.options.userFullNameField]) {
         await this.adminforth.resource(this.resource.resourceId).update(user[this.userPrimaryKeyField], {
           [this.options.userFullNameField]: userInfo.fullName
         });
