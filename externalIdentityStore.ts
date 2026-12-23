@@ -118,7 +118,7 @@ export class ExternalIdentityStore {
     await this.resource().create(identityRecord);
   }
 
-  async disconnect(identityId: string, adminUserPk: any) {
+  async disconnect(identityId: string | number, adminUserPk: any) {
     const identity = await this.resource().get([
       Filters.EQ(this.primaryKeyField, identityId),
       Filters.EQ(this.adminUserIdField, adminUserPk),

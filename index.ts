@@ -10,7 +10,7 @@ import { clearNonceCookie, consumeOAuthState, issueOAuthState } from "./oauthSta
 import { z } from "zod";
 
 const oauthDisconnectBodySchema = z.object({
-  identityId: z.string(),
+  identityId: z.union([z.string(), z.number()]),
 }).strict();
 
 const oauthConnectActionBodySchema = z.object({
@@ -509,7 +509,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
             }
           }
 
-          await this.syncUserProfile(user, userInfo, server);
+          await this.syncUserProfile(user, userInfo, server).catch((error) => console.error('OAuth profile sync error:', error));
           const loginResult = await this.doLoginUser(user, user[this.options.emailField], response, { 
             headers, 
             cookies, 
