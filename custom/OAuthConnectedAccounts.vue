@@ -96,7 +96,6 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button, PageHeader, Table } from '@/afcl';
 import { callAdminForthApi } from '@/utils';
-import { useCoreStore } from '@/stores/core';
 
 type OAuthProvider = {
   provider: string;
@@ -121,7 +120,6 @@ const providers = ref<OAuthProvider[]>([]);
 const identities = ref<OAuthIdentity[]>([]);
 const connectingProvider = ref<string | null>(null);
 const disconnectingIdentity = ref<string | null>(null);
-const coreStore = useCoreStore();
 const { t } = useI18n();
 
 const identityColumns = computed(() => [
@@ -183,7 +181,7 @@ async function disconnectIdentity(identityId: string) {
 }
 
 function getRedirectUri() {
-  const baseUrl = coreStore.config?.baseUrl || '';
+  const baseUrl = import.meta.env.VITE_ADMINFORTH_PUBLIC_PATH || '';
   const baseUrlSlashed = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
   return `${window.location.origin}${baseUrlSlashed}oauth/callback`;
 }

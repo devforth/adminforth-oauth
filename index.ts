@@ -214,7 +214,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
       }
     }
 
-    if (!this.options.userAvatarField || !userInfo.profilePictureUrl || user[this.options.userAvatarField] !== null) {
+    if (!this.options.userAvatarField || !userInfo.profilePictureUrl || user[this.options.userAvatarField]) {
       return;
     }
 
