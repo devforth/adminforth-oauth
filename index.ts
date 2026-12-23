@@ -203,9 +203,14 @@ export default class OAuthPlugin extends AdminForthPlugin {
     if (this.options.userFullNameField && userInfo.fullName) {
       const userFullName = user[this.options.userFullNameField];
       if (!userFullName || userFullName === this.options.openSignup.defaultFieldValues[this.options.userFullNameField]) {
-        await this.adminforth.resource(this.resource.resourceId).update(user[this.userPrimaryKeyField], {
-          [this.options.userFullNameField]: userInfo.fullName
-        });
+        try {
+          await this.adminforth.resource(this.resource.resourceId).update(user[this.userPrimaryKeyField], {
+            [this.options.userFullNameField]: userInfo.fullName
+          });
+        } catch (error) {
+          // the name is optional, so it must not block the login
+          console.error('Failed to save full name for user', user[this.options.emailField], error);
+        }
       }
     }
 
