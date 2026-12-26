@@ -297,12 +297,14 @@ export default class OAuthPlugin extends AdminForthPlugin {
       return { error: 'User not found', allowedLogin: false };
     }
 
-    return this.doLoginUser(user, email, response, extra);
+    return this.doLoginUser(user, email, response, extra, email);
   }
 
-  async doLoginUser(user: any, username: string, response: any, extra: HttpExtra): Promise<{ error?: string; allowedLogin: boolean; redirectTo?: string; }> {
+  async doLoginUser(user: any, username: string, response: any, extra: HttpExtra, providerEmail?: string): Promise<{ error?: string; allowedLogin: boolean; redirectTo?: string; }> {
     const userPk = user[this.userPrimaryKeyField];
-    if (this.options.emailConfirmedField && user[this.options.emailConfirmedField] === false) {
+    // a linked account can have another email at the provider, or none
+    const isProviderEmail = providerEmail && providerEmail.toLowerCase() === user[this.options.emailField]?.toLowerCase();
+    if (this.options.emailConfirmedField && !user[this.options.emailConfirmedField] && isProviderEmail) {
       await this.adminforth.resource(this.resource.resourceId).update(userPk, {
         [this.options.emailConfirmedField]: true
       });
@@ -503,6 +505,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
             }
 
             const createResult = await this.adminforth.resource(this.resource.resourceId).create(createData);
+            if (!createResult.ok) return { error: createResult.error };
             user = createResult.createdRecord;
             if (identityPayload) {
               await this.externalIdentityStoreInstance?.createOrUpdate(user[this.userPrimaryKeyField], identityPayload);
@@ -517,7 +520,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
             query,
             body: {},
             response
-          });
+          }, userInfo.email);
           clearNonceCookie(this.adminforth, response);
           return loginResult;
         } catch (error) {

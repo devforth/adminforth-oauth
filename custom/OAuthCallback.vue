@@ -53,18 +53,18 @@ onMounted(async () => {
     const response = await callAdminForthApi({
       path: `/oauth/callback?code=${encodedCode}&state=${encodedState}&redirect_uri=${encodedRedirectUri}`,
       method: 'POST',
-    });
+    }) ?? { error: t('Something went wrong, please try again later') };
     
     if (response.allowedLogin) {
       await userStore.finishLogin();
-    } else if (response.redirectTo) {
+    } else if (response.redirectTo && !(response.error && response.redirectTo === '/login')) {
       await coreStore.fetchMenuAndResource();
       router.push(response.redirectTo);
     } else if (response.error) {
       error.value = response.error;
     }
   } else {
-    error.value = t('Invalid authentication request. Missing required parameters.');
+    error.value = urlParams.get('error')?.match(/^\w{1,40}$/) ? t('The provider cancelled or refused the sign-in: {error}', { error: urlParams.get('error') }) : t('Invalid authentication request. Missing required parameters.');
   }
 });
 </script>
