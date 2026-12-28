@@ -1,14 +1,14 @@
 <template>
   <div class="flex items-center justify-center min-h-screen">
-    <div v-if="error" class="py-8 px-4 mx-auto max-w-screen-xl lg:py-16 lg:px-6">
-      <div class="mx-auto max-w-screen-sm text-center">
-        <h1 class="mb-4 text-7xl tracking-tight font-extrabold lg:text-9xl text-lightPrimary dark:text-darkPrimary">
+    <div v-if="error" class="py-8 px-4 mx-auto max-w-(--breakpoint-xl) lg:py-16 lg:px-6">
+      <div class="mx-auto max-w-(--breakpoint-sm) text-center">
+        <h1 class="mb-4 text-7xl tracking-tight font-extrabold lg:text-9xl text-primary">
           {{$t('Oops!')}}
         </h1>
-        <p class="mb-4 text-3xl tracking-tight font-bold md:text-4xl text-lightCardTitle dark:text-darkCardTitle">
+        <p class="mb-4 text-3xl tracking-tight font-bold md:text-4xl text-text">
           {{$t('Authentication Failed')}}
         </p>
-        <p class="mb-4 text-lg font-light text-lightCardDescription dark:text-darkCardDescription">
+        <p class="mb-4 text-lg font-light text-text-muted">
           {{ error }}
         </p>
         <div class="flex justify-center">

@@ -5,22 +5,22 @@
       :description="$t('Connect an external account to sign in without a password.')"
     />
 
-    <div class="mt-6 overflow-hidden rounded-lg border border-lightCardBorder bg-lightCardBackground dark:border-darkCardBorder dark:bg-darkCardBackground">
+    <div class="mt-6 overflow-hidden rounded-lg border border-border bg-surface">
       <div
         v-for="provider in providers"
         :key="provider.provider"
-        class="flex flex-wrap items-center gap-3 border-b border-lightCardBorder px-4 py-3.5 last:border-b-0 dark:border-darkCardBorder"
+        class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3.5 last:border-b-0"
       >
-        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-lightCardBorder bg-lightSecondaryDarken text-lightCardTitle dark:border-darkCardBorder dark:bg-darkSecondaryLighten dark:text-darkCardTitle">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-hover text-text">
           <div v-html="provider.icon" class="h-5 w-5" />
         </div>
         <div class="min-w-0 flex-1">
-          <p class="truncate font-medium text-lightCardTitle dark:text-darkCardTitle">
+          <p class="truncate font-medium text-text">
             {{ provider.name }}
           </p>
           <p
             class="text-xs"
-            :class="provider.connected ? 'text-lightSuccess dark:text-darkSuccess' : 'text-lightCardDescription dark:text-darkCardDescription'"
+            :class="provider.connected ? 'text-success' : 'text-text-muted'"
           >
             {{ provider.connected ? $t('Connected') : $t('Not connected') }}
           </p>
@@ -51,12 +51,12 @@
             class="h-8 w-8 shrink-0 rounded-full object-cover"
             alt=""
           />
-          <div v-else class="h-8 w-8 shrink-0 rounded-full bg-lightSecondaryDarken dark:bg-darkSecondaryLighten" />
+          <div v-else class="h-8 w-8 shrink-0 rounded-full bg-surface-hover" />
           <div class="min-w-0">
             <p class="truncate font-medium">
               {{ item.fullName || item.email || item.phone || item.subject }}
             </p>
-            <p v-if="item.email || item.phone" class="truncate text-xs text-lightInputIconColor dark:text-darkInputIconColor">
+            <p v-if="item.email || item.phone" class="truncate text-xs text-text-muted">
               {{ item.email || item.phone }}
             </p>
           </div>
@@ -71,7 +71,7 @@
       </template>
 
       <template #cell:subject="{ item }">
-        <span class="text-lightInputIconColor dark:text-darkInputIconColor">{{ item.subject }}</span>
+        <span class="text-text-muted">{{ item.subject }}</span>
       </template>
 
       <template #cell:actions="{ item }">

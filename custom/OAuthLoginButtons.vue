@@ -1,9 +1,9 @@
 <template>
   <div class="af-oauth-login flex flex-col gap-4">
-    <div class="af-oauth-divider flex items-center gap-3 text-xs text-lightLoginViewSubTextColor dark:text-darkLoginViewSubTextColor">
-      <span class="h-px flex-1 bg-lightDialogBreakLine dark:bg-darkDialogBreakLine" />
+    <div class="af-oauth-divider flex items-center gap-3 text-xs text-text-muted">
+      <span class="h-px flex-1 bg-border" />
       {{ meta.iconOnly ? $t('or continue with') : $t('or') }}
-      <span class="h-px flex-1 bg-lightDialogBreakLine dark:bg-darkDialogBreakLine" />
+      <span class="h-px flex-1 bg-border" />
     </div>
     <!-- icons share the row equally and wrap when too many providers do not fit -->
     <div :class="meta.iconOnly ? 'af-oauth-buttons grid grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-2' : 'af-oauth-buttons flex flex-col gap-2'">
