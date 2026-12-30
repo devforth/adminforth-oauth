@@ -475,6 +475,8 @@ plugins: [
 ]
 ```
 
+> An admin of any Microsoft Entra tenant can set the email of a work account to any address, so the adapter trusts it only on the domain of the user principal name (UPN), the name the user signs in with. When the domains differ, the adapter uses the UPN instead of the email. If your users have such accounts, for example `john@corp.com` with the UPN `john@corp.onmicrosoft.com`, open `Manifest` of your app and add `{ "name": "xms_edov" }` to `optionalClaims` → `idToken`: with `useOpenIdConnect: true` the adapter then also trusts emails on domains that the tenant has verified. Emails of personal Microsoft accounts are always trusted with `useOpenIdConnect: true`.
+
 ### Twitch Adapter
 
 Install Adapter:
