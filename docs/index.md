@@ -430,6 +430,8 @@ plugins: [
 ]
 ```
 
+> The adapter ignores an email that is not verified in Keycloak, because Keycloak users can set any address on their own account. A user without a verified email can sign in only if their Keycloak account is already connected. Turn on `Email verified` for users you create by hand, or `Realm settings` → `Login` → `Verify email` to make users confirm it themselves.
+
 ### Microsoft Adapter
 
 Install Adapter:
