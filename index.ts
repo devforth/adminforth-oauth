@@ -95,8 +95,18 @@ export default class OAuthPlugin extends AdminForthPlugin {
     }
     this.userPrimaryKeyField = userPrimaryKey;
     this.externalIdentityStoreInstance = this.options.externalIdentityResource
-      ? new ExternalIdentityStore(adminforth, this.options.externalIdentityResource)
+      ? new ExternalIdentityStore(
+        adminforth,
+        this.options.externalIdentityResource,
+        async (pk) => !!(await adminforth.resource(resource.resourceId).get(Filters.EQ(userPrimaryKey, pk))),
+      )
       : null;
+    if (this.externalIdentityStoreInstance) {
+      resource.hooks.delete.afterSave.push(async ({ record }) => {
+        await this.externalIdentityStoreInstance.deleteByAdminUser(record[userPrimaryKey]);
+        return { ok: true };
+      });
+    }
     adminforth.config.customization.customPages.push({
       path: '/oauth/callback',
       component: { 
@@ -284,10 +294,16 @@ export default class OAuthPlugin extends AdminForthPlugin {
     }
   }
 
-  // EQ may match by collation (e.g. accent-insensitive MySQL finds admin@corp.com for admin@cörp.com), so the stored address must equal the given one
+  // EQ may match by collation (e.g. accent-insensitive MySQL finds admin@corp.com for admin@cörp.com) and ILIKE matches substrings, so the stored address must equal the given one
   private async findUserByEmail(email: string) {
-    const user = await this.adminforth.resource(this.resource.resourceId).get(Filters.EQ(this.options.emailField, email));
-    return user && user[this.options.emailField].toLowerCase() === email.toLowerCase() ? user : null;
+    const resource = this.adminforth.resource(this.resource.resourceId);
+    const hasEmail = (user: any) => user?.[this.options.emailField]?.toLowerCase() === email.toLowerCase();
+    const user = await resource.get(Filters.EQ(this.options.emailField, email));
+    if (hasEmail(user)) {
+      return user;
+    }
+    const users = await resource.list(Filters.ILIKE(this.options.emailField, email));
+    return users.find(hasEmail) ?? null;
   }
 
   async doLogin(email: string, response: any, extra: HttpExtra): Promise<{ error?: string; allowedLogin: boolean; redirectTo?: string; }> {
@@ -495,7 +511,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
             }
 
             const createData: any = {
-              [this.options.emailField]: userInfo.email,
+              [this.options.emailField]: userInfo.email.toLowerCase(),
               [this.adminforth.config.auth.passwordHashField]: await AdminForth.Utils.generatePasswordHash(randomUUID()),
               ...this.options.openSignup.defaultFieldValues
             };

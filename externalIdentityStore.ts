@@ -1,4 +1,4 @@
-import { Filters } from "adminforth";
+import { AdminForthDataTypes, Filters } from "adminforth";
 import type { IAdminForth } from "adminforth";
 
 export interface ExternalIdentityResourceOptions {
@@ -41,6 +41,7 @@ export class ExternalIdentityStore {
   constructor(
     private adminforth: IAdminForth,
     private config: ExternalIdentityResourceOptions,
+    private userExists: (pk: any) => Promise<boolean>,
   ) {
     this.primaryKeyField = this.resolvePrimaryKey();
     this.adminUserIdField = config.adminUserIdField ?? 'adminUserId';
@@ -89,15 +90,29 @@ export class ExternalIdentityStore {
     return record;
   }
 
-  findByIdentity(identityPayload: OAuthIdentity) {
-    return this.resource().get([
+  async findByIdentity(identityPayload: OAuthIdentity) {
+    const identity = await this.resource().get([
       Filters.EQ(this.providerField, identityPayload.provider),
       Filters.EQ(this.subjectField, identityPayload.subject),
     ]);
+    if (identity && !(await this.userExists(this.linkedAdminUserPk(identity)))) {
+      await this.resource().delete(identity[this.primaryKeyField]);
+      return null;
+    }
+    return identity;
+  }
+
+  async deleteByAdminUser(adminUserPk: any) {
+    const identities = await this.resource().list(Filters.EQ(this.adminUserIdField, adminUserPk));
+    await Promise.all(identities.map((identity) => this.resource().delete(identity[this.primaryKeyField])));
   }
 
   linkedAdminUserPk(identity: any) {
-    return identity[this.adminUserIdField];
+    const adminUserPk = identity[this.adminUserIdField];
+    const usersResource = this.adminforth.config.resources.find(resource => resource.resourceId === this.adminforth.config.auth!.usersResourceId);
+    const hasIntegerKey = usersResource?.columns.find(column => column.primaryKey)?.type === AdminForthDataTypes.INTEGER;
+    // SQLite keeps an integer in a text column as '7.0'
+    return hasIntegerKey && typeof adminUserPk === 'string' ? adminUserPk.replace(/\.0$/, '') : adminUserPk;
   }
 
   async createOrUpdate(adminUserPk: any, identityPayload: OAuthIdentity) {
@@ -105,7 +120,7 @@ export class ExternalIdentityStore {
     const identityRecord = this.identityRecord(adminUserPk, identityPayload);
 
     if (existingIdentity) {
-      if (existingIdentity[this.adminUserIdField] !== adminUserPk) {
+      if (String(this.linkedAdminUserPk(existingIdentity)) !== String(adminUserPk)) {
         throw new Error('This external account is already connected to another user');
       }
       await this.resource().update(

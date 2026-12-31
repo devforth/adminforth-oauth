@@ -45,10 +45,13 @@ const props = defineProps({
   }
 });
 
+const emit = defineEmits(['update:oauthRedirecting']);
+
 const route = useRoute();
 const { alert } = useAdminforth();
 const { t } = useI18n();
 const startingProvider = ref(null);
+let redirecting = false;
 
 const getProviderName = (provider) => {
   return provider.replace('AdminForthAdapter', '').replace('Oauth2', '');
@@ -76,9 +79,10 @@ const handleLogin = async (provider) => {
       },
     });
 
-    if (response.action?.type === 'url') {
+    if (response?.action?.type === 'url') {
+      redirecting = true;
       window.location.href = response.action.url;
-    } else if (response.error) {
+    } else if (response?.error) {
       alert({ variant: 'warning', message: response.error });
     }
   } finally {
@@ -105,5 +109,9 @@ async function tryStartOAuth(query) {
 
 onMounted(async () => {
   await tryStartOAuth(route.query);
+  // the login page hides its form when the link has start_oauth
+  if (!redirecting) {
+    emit('update:oauthRedirecting', false);
+  }
 });
 </script>

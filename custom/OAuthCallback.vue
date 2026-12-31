@@ -58,8 +58,9 @@ onMounted(async () => {
     if (response.allowedLogin) {
       await userStore.finishLogin();
     } else if (response.redirectTo && !(response.error && response.redirectTo === '/login')) {
-      await coreStore.fetchMenuAndResource();
-      router.push(response.redirectTo);
+      // a second login step comes without a session yet, then only the public config is loaded
+      await coreStore.fetchConfig({ redirectToLoginIfNotLoggedIn: false });
+      router.replace(response.redirectTo);
     } else if (response.error) {
       error.value = response.error;
     }

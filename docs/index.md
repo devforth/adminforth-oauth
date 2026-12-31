@@ -42,6 +42,8 @@ Create a resource that stores connected OAuth accounts. The default field names 
 
 The defaults can be overridden in plugin options when your schema uses different field names.
 
+When a user is deleted in AdminForth, the plugin deletes their external identities too. If you also delete users directly in the database, add a foreign key with `ON DELETE CASCADE` on `adminUserId`.
+
 ### Migration example (Prisma)
 
 If you're using Prisma, add the model to your `schema.prisma`:
