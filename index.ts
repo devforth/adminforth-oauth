@@ -175,6 +175,10 @@ export default class OAuthPlugin extends AdminForthPlugin {
     }));
 
 
+    for (const { provider } of providers.filter(({ provider }, i) => providers.findIndex((p) => p.provider === provider) < i)) {
+      console.error(`OAuthPlugin: ${provider} is used for two adapters, so both buttons open the first one. Use a subclass with another name for the second adapter`);
+    }
+
     const plugins = this.resource.plugins;
     const avatarUploadPlugin = plugins.find(p => (p as any).options?.pathColumnName === this.options.userAvatarField);
     this.avatarUploadPlugin = avatarUploadPlugin;
@@ -500,7 +504,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
           if (!user) {
             if (!userInfo.email) {
               return {
-                error: 'OAuth provider did not return an email and signup is not possible. Please contact your administrator to get access to the system'
+                error: 'OAuth provider did not return an email, or the email is not verified there, so signup is not possible. Please contact your administrator to get access to the system'
               };
             }
             if (!this.options.openSignup?.enabled) {

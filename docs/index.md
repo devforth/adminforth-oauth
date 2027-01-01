@@ -432,7 +432,15 @@ plugins: [
 ]
 ```
 
-> The adapter ignores an email that is not verified in Keycloak, because Keycloak users can set any address on their own account. A user without a verified email can sign in only if their Keycloak account is already connected. Turn on `Email verified` for users you create by hand, or `Realm settings` → `Login` → `Verify email` to make users confirm it themselves.
+> The adapter ignores an email that is not verified in Keycloak, because Keycloak users can set any address on their own account. A user without a verified email can sign in only if their Keycloak account is already connected. Turn on `Email verified` for the users whose address you have checked, or `Realm settings` → `Login` → `Verify email` to make users confirm it themselves. `Verify email` needs a mail server in `Realm settings` → `Email`: without one, users whose email is not verified can not sign in to anything in this realm. For users from LDAP or another identity provider turn on `Trust Email` in the settings of that provider, if you trust its addresses. It works only for people who sign in through that provider for the first time after this. For those who are already in Keycloak turn on `Email verified`.
+
+> Leave `Require PKCE` of the Keycloak client off (older versions: leave `PKCE Method` empty). If the realm or the client signs ID tokens with HS256, HS384 or HS512, set `useOpenIdConnect: false`.
+
+To use two realms in one panel, give the second adapter a class name of its own, because AdminForth finds adapters by it:
+
+```typescript
+class StaffKeycloakOauth2 extends AdminForthAdapterKeycloakOauth2 {}
+```
 
 ### Microsoft Adapter
 
