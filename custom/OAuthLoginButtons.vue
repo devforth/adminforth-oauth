@@ -14,7 +14,7 @@
         variant="secondary"
         :iconOnly="meta.iconOnly"
         :class="['af-oauth-button w-full gap-2', { 'rounded-full': meta.pill }]"
-        :aria-label="meta.iconOnly ? getButtonText(provider.buttonText) : undefined"
+        :aria-label="meta.iconOnly ? getButtonText(provider.name || provider.provider) : undefined"
         :disabled="startingProvider === provider.provider"
         :loader="startingProvider === provider.provider"
         @click="handleLogin(provider.provider)"
@@ -24,7 +24,7 @@
           aria-hidden="true"
           :class="['af-oauth-button-icon shrink-0 [&>svg]:w-full [&>svg]:h-full', meta.iconOnly ? 'w-[18px] h-[18px]' : 'w-4 h-4']"
         />
-        <span v-if="!meta.iconOnly">{{ getButtonText(provider.buttonText) }}</span>
+        <span v-if="!meta.iconOnly">{{ getButtonText(provider.name || provider.provider) }}</span>
       </Button>
     </div>
   </div>
@@ -49,15 +49,20 @@ const emit = defineEmits(['update:oauthRedirecting']);
 
 const route = useRoute();
 const { alert } = useAdminforth();
-const { t } = useI18n();
+const { t, te } = useI18n();
 const startingProvider = ref(null);
 let redirecting = false;
 
 const getProviderName = (provider) => {
   return provider.replace('AdminForthAdapter', '').replace('Oauth2', '');
 };
-const getButtonText = (buttonText) => {
-  return buttonText.replace('AdminForthAdapter', '').replace('Oauth2', '');
+const getButtonText = (name) => {
+  const provider = getProviderName(name);
+  const { buttonText } = props.meta;
+  if (!buttonText) {
+    return t('Continue with {provider}', { provider });
+  }
+  return `${te(buttonText) ? t(buttonText) : buttonText} ${provider}`;
 };
 
 const getRedirectUri = () => {
@@ -81,6 +86,8 @@ const handleLogin = async (provider) => {
 
     if (response?.action?.type === 'url') {
       redirecting = true;
+      // the provider sends the user back without the query of this page
+      sessionStorage.setItem('oauthNext', route.query.next || '');
       window.location.href = response.action.url;
     } else if (response?.error) {
       alert({ variant: 'warning', message: response.error });

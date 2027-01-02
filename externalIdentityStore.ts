@@ -31,6 +31,12 @@ type OAuthAdapterDisplay = {
   getIcon: () => string;
 };
 
+export class IdentityAlreadyConnectedError extends Error {
+  constructor() {
+    super('This external account is already connected to another user');
+  }
+}
+
 export class ExternalIdentityStore {
   private primaryKeyField: string;
   private adminUserIdField: string;
@@ -121,16 +127,25 @@ export class ExternalIdentityStore {
 
     if (existingIdentity) {
       if (String(this.linkedAdminUserPk(existingIdentity)) !== String(adminUserPk)) {
-        throw new Error('This external account is already connected to another user');
+        throw new IdentityAlreadyConnectedError();
       }
-      await this.resource().update(
-        existingIdentity[this.primaryKeyField],
-        identityRecord,
-      );
-      return;
     }
 
-    await this.resource().create(identityRecord);
+    try {
+      if (existingIdentity) {
+        await this.resource().update(existingIdentity[this.primaryKeyField], identityRecord);
+      } else {
+        await this.resource().create(identityRecord);
+      }
+    } catch (error) {
+      const { fullName, profilePictureUrl, ...identityWithoutDisplayValues } = identityPayload;
+      if (!fullName && !profilePictureUrl) {
+        throw error;
+      }
+      // the name and the picture are only shown in the settings
+      console.error('OAuth connected account was not saved with name and picture, trying without them:', (error as Error).message);
+      await this.createOrUpdate(adminUserPk, identityWithoutDisplayValues);
+    }
   }
 
   async disconnect(identityId: string | number, adminUserPk: any) {

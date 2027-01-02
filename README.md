@@ -31,7 +31,7 @@ https://your-admin.example.com/login?start_oauth=clerk
 
 The value must match the provider name (case-insensitive). AdminForth will immediately redirect the user to the OAuth provider, skipping the login page entirely.
 
-**Supported values** depend on the providers configured in your plugin setup. The name is derived from the adapter class name — for example `AdminForthAdapterOauth2Google` → `google`, `AdminForthAdapterOauth2Clerk` → `clerk`.
+**Supported values** depend on the providers configured in your plugin setup. The name is derived from the adapter class name — for example `AdminForthAdapterGoogleOauth2` → `google`, `AdminForthAdapterClerkOauth2` → `clerk`.
 
 If the specified provider is not found, an error message is shown on the login page. If `start_oauth` is provided without a value (`?start_oauth`), a warning toast is shown and the regular login form is displayed.
 

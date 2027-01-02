@@ -56,6 +56,8 @@ onMounted(async () => {
     }) ?? { error: t('Something went wrong, please try again later') };
     
     if (response.allowedLogin) {
+      const next = response.redirectTo || sessionStorage.getItem('oauthNext');
+      if (next) await router.replace({ query: { next } });
       await userStore.finishLogin();
     } else if (response.redirectTo && !(response.error && response.redirectTo === '/login')) {
       // a second login step comes without a session yet, then only the public config is loaded

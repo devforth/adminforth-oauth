@@ -20,15 +20,15 @@ Using OAuth without `externalIdentityResource` is deprecated. Configure an exter
 Install the plugin and at least one OAuth adapter:
 
 ```bash
-pnpm add @adminforth/oauth --save
-pnpm add @adminforth/oauth-adapter-google --save
+pnpm add @adminforth/oauth
+pnpm add @adminforth/oauth-adapter-google
 ```
 
 If you want Agent chat surfaces, install the OAuth adapter for the same provider as the chat surface. For example, Telegram chat surface support requires both:
 
 ```bash
-pnpm add @adminforth/chat-surface-adapter-telegram --save
-pnpm add @adminforth/oauth-adapter-telegram --save
+pnpm add @adminforth/chat-surface-adapter-telegram
+pnpm add @adminforth/oauth-adapter-telegram
 ```
 
 ## External Identities Resource
@@ -66,6 +66,9 @@ model AdminUserExternalIdentity {
   @@index([adminUserId])
 }
 ```
+
+On MySQL Prisma makes a `String` column `VARCHAR(191)`, too short for some picture addresses: the user signs in, but the
+name and the picture are not saved. Add `@db.Text` to `fullName` and `avatarUrl` there.
 
 Then create and apply the migration (example commands from `dev-demo`):
 
@@ -181,6 +184,10 @@ GOOGLE_CLIENT_ID=your_google_client_id
 GOOGLE_CLIENT_SECRET=your_google_client_secret
 ```
 
+### Session duration
+
+`authenticationExpireDuration` sets how long a user stays logged in after an OAuth login, for example `'12h'`. Without it the login follows [`auth.rememberMeDuration`](/docs/tutorial/Customization/security/).
+
 ## Connected Accounts
 
 When `externalIdentityResource` is configured, AdminForth adds **Connected Accounts** to the user settings menu. A logged-in user can connect additional external accounts there. This is also how Agent chat surfaces identify external users: for example, a Telegram bot message is matched to the AdminForth user through the Telegram OAuth identity stored in the external identities resource.
@@ -247,6 +254,8 @@ new OAuthPlugin({
 }),
 ```
 
+`buttonText` replaces the words "Continue with" before the name of the provider.
+
 The buttons go under the login button after an "or" divider. If other plugins add something under the login button too (passkey button, "Forgot password?" or sign up links), raise `componentsOrderUnderLoginButton` so the OAuth buttons stay right under the divider: components with a higher order come first.
 
 ```typescript title="./resources/adminuser.ts"
@@ -265,7 +274,7 @@ new OAuthPlugin({
 Install Adapter:
 
 ```
-pnpm add @adminforth/oauth-adapter-facebook --save
+pnpm add @adminforth/oauth-adapter-facebook
 ```
 
 
@@ -306,7 +315,7 @@ plugins: [
 Install Adapter:
 
 ```
-pnpm add @adminforth/oauth-adapter-github --save
+pnpm add @adminforth/oauth-adapter-github
 ```
 
 
@@ -345,7 +354,7 @@ plugins: [
 Install Adapter:
 
 ```
-pnpm add @adminforth/oauth-adapter-telegram --save
+pnpm add @adminforth/oauth-adapter-telegram
 ```
 
 Create Telegram OpenID Connect credentials in BotFather:
@@ -375,7 +384,7 @@ plugins: [
   new OAuthPlugin({
     adapters: [
       ...
-      new TelegramOauthAdapter({
+      new AdminForthAdapterTelegramOauth2({
         clientID: process.env.TELEGRAM_CLIENT_ID as string,
         clientSecret: process.env.TELEGRAM_CLIENT_SECRET as string,
         redirectUri: 'https://example.com/oauth/callback',
@@ -395,7 +404,7 @@ If you use `@adminforth/chat-surface-adapter-telegram`, users must connect Teleg
 Install Adapter:
 
 ```
-pnpm add @adminforth/oauth-adapter-keycloak --save
+pnpm add @adminforth/oauth-adapter-keycloak
 ```
 
 If you need a basic Keycloak setup which tested with AdminForth, you can follow [this minimal KeyClock setup example](/blog/keycloak-setup-example).
@@ -447,7 +456,7 @@ class StaffKeycloakOauth2 extends AdminForthAdapterKeycloakOauth2 {}
 Install Adapter:
 
 ```
-pnpm add @adminforth/oauth-adapter-microsoft --save
+pnpm add @adminforth/oauth-adapter-microsoft
 ```
 
 
@@ -492,7 +501,7 @@ plugins: [
 Install Adapter:
 
 ```
-pnpm add @adminforth/oauth-adapter-twitch --save
+pnpm add @adminforth/oauth-adapter-twitch
 ```
 
 1. Go to the [Twitch dashboard](https://dev.twitch.tv/console/)
@@ -531,7 +540,7 @@ plugins: [
 Install Adapter:
 
 ```bash
-pnpm add @adminforth/oauth-adapter-clerk --save
+pnpm add @adminforth/oauth-adapter-clerk
 ```
 
 1. Go to the [Clerk Dashboard](https://dashboard.clerk.com) and open your application.
@@ -596,7 +605,7 @@ https://your-admin.example.com/login?start_oauth=clerk
 
 The value must match the provider name (case-insensitive). AdminForth will immediately redirect the user to the OAuth provider, skipping the login page entirely.
 
-The provider name is derived from the adapter class name — for example `AdminForthAdapterOauth2Google` → `google`, `AdminForthAdapterOauth2Clerk` → `clerk`.
+The provider name is derived from the adapter class name — for example `AdminForthAdapterGoogleOauth2` → `google`, `AdminForthAdapterClerkOauth2` → `clerk`.
 
 If the specified provider is not found, an error toast is shown on the login page. If `start_oauth` is provided without a value (`?start_oauth`), a warning toast is shown and the regular login form is displayed.
 

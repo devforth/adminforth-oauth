@@ -1,10 +1,10 @@
 import AdminForth, { AdminForthPlugin, Filters, AdminUser, HttpExtra, RateLimiter } from "adminforth";
-import type { IAdminForth, AdminForthResource } from "adminforth";
+import type { IAdminForth, AdminForthResource, PluginsCommonOptions } from "adminforth";
 import { IHttpServer } from "adminforth";
 import { randomUUID } from 'crypto';
 import type { OAuth2Adapter } from "adminforth";
 import { AdminForthDataTypes } from "adminforth";
-import { ExternalIdentityStore } from "./externalIdentityStore.js";
+import { ExternalIdentityStore, IdentityAlreadyConnectedError } from "./externalIdentityStore.js";
 import type { ExternalIdentityResourceOptions, OAuthIdentity } from "./externalIdentityStore.js";
 import { clearNonceCookie, consumeOAuthState, issueOAuthState } from "./oauthState.js";
 import { z } from "zod";
@@ -31,7 +31,7 @@ type OAuth2UserInfo = Awaited<ReturnType<OAuth2Adapter['getTokenFromCode']>> & {
   externalUserId?: string | number | null;
 };
 
-interface OAuthPluginOptions {
+interface OAuthPluginOptions extends PluginsCommonOptions {
   emailField: string;
   externalIdentityResource?: ExternalIdentityResourceOptions;
   emailConfirmedField?: string;
@@ -57,6 +57,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
   private externalIdentityStoreInstance: ExternalIdentityStore | null = null;
   private userPrimaryKeyField: string;
   private oauthRateLimiters: RateLimiter[] = [];
+  private signingIn = new Map<string, Promise<void>>();
   
   constructor(options: OAuthPluginOptions) {
     super(options, import.meta.url);
@@ -171,7 +172,9 @@ export default class OAuthPlugin extends AdminForthPlugin {
     const providers = this.options.adapters.map(adapter => ({
       provider: adapter.constructor.name,
       icon: adapter.getIcon(),
-      buttonText: `${this.options.buttonText ? this.options.buttonText : 'Continue with'} ${(adapter.getName ? adapter.getName() : adapter.constructor.name)}`,
+      name: adapter.getName ? adapter.getName() : adapter.constructor.name,
+      // read by login pages that were opened before an update of the server
+      buttonText: `${this.options.buttonText || 'Continue with'} ${adapter.getName ? adapter.getName() : adapter.constructor.name}`,
     }));
 
 
@@ -188,6 +191,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
       meta: {
         afOrder: this.options.componentsOrderUnderLoginButton || 0,
         providers,
+        buttonText: this.options.buttonText,
         iconOnly: this.options.iconOnly,
         pill: this.options.pill,
         baseUrl: adminforth.config.baseUrl,
@@ -223,7 +227,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
           });
         } catch (error) {
           // the name is optional, so it must not block the login
-          console.error('Failed to save full name for user', user[this.options.emailField], error);
+          console.error('Failed to save full name for user', user[this.options.emailField], error?.detail ? error.stack : error);
         }
       }
     }
@@ -251,7 +255,8 @@ export default class OAuthPlugin extends AdminForthPlugin {
       fileName,
       fileType,
       null,
-      fileExtension,
+      // jpeg and jpg are the same type, and the upload field may allow only jpg
+      fileExtension === 'jpeg' && this.avatarUploadPlugin.options.allowedFileExtensions?.includes('jpeg') === false ? 'jpg' : fileExtension,
       null
     );
     if (error) {
@@ -281,11 +286,6 @@ export default class OAuthPlugin extends AdminForthPlugin {
 
   validateConfigAfterDiscover(adminforth: IAdminForth, resourceConfig: AdminForthResource) {
     if (this.options.userAvatarField) {
-      for (const adapter of this.options.adapters) {
-        if ((adapter as any).useOpenID === true || (adapter as any).useOpenIdConnect === true) {
-          throw new Error(`OAuthPlugin: userAvatarField is not supported with OpenID adapters`);
-        }
-      }
       //console.log(this.resource.plugins);
 
 
@@ -308,6 +308,21 @@ export default class OAuthPlugin extends AdminForthPlugin {
     }
     const users = await resource.list(Filters.ILIKE(this.options.emailField, email));
     return users.find(hasEmail) ?? null;
+  }
+
+  // sign-ins with the same email run one after another, so the next one finds the user and the connection that this one makes
+  private async waitForTurn(email: string): Promise<() => void> {
+    while (this.signingIn.has(email)) {
+      await this.signingIn.get(email);
+    }
+    let done!: () => void;
+    this.signingIn.set(email, new Promise((resolve) => {
+      done = () => {
+        this.signingIn.delete(email);
+        resolve();
+      };
+    }));
+    return done;
   }
 
   async doLogin(email: string, response: any, extra: HttpExtra): Promise<{ error?: string; allowedLogin: boolean; redirectTo?: string; }> {
@@ -416,7 +431,9 @@ export default class OAuthPlugin extends AdminForthPlugin {
       request_schema: oauthCallbackBodySchema,
       handler: async ({ body, query, response, headers, cookies, requestUrl }) => {
         const data = body as z.infer<typeof oauthCallbackBodySchema>;
-        const oauthRateLimitKey = this.adminforth.auth.getClientIp(headers) || 'unknown';
+        // older cores ignore the option and return null for a private address
+        const auth: { getClientIp(headers: object, options?: { allowPrivate?: boolean }): string } = this.adminforth.auth;
+        const oauthRateLimitKey = auth.getClientIp(headers, { allowPrivate: true }) || 'unknown';
         const rateLimitResults = await Promise.all(this.oauthRateLimiters.map((limiter) => limiter.consume(oauthRateLimitKey)));
         if (!rateLimitResults.every(Boolean)) {
           response.setStatus(429);
@@ -453,6 +470,7 @@ export default class OAuthPlugin extends AdminForthPlugin {
           return { error: 'No OAuth state provided' };
         }
 
+        let endTurn: (() => void) | undefined;
         try {
           const providerState = await consumeOAuthState(this.adminforth, state, cookies as any, response);
           const adapter = this.options.adapters.find(adapter => adapter.constructor.name === providerState.provider);
@@ -467,6 +485,9 @@ export default class OAuthPlugin extends AdminForthPlugin {
             }
           }
           const identityPayload = userInfo.provider && userInfo.subject ? userInfo as OAuthIdentity : undefined;
+          if (userInfo.email) {
+            endTurn = await this.waitForTurn(userInfo.email.toLowerCase());
+          }
 
           if (providerState.action === 'connect') {
             const externalIdentityStore = this.externalIdentityStoreInstance;
@@ -532,8 +553,10 @@ export default class OAuthPlugin extends AdminForthPlugin {
             }
           }
 
-          await this.syncUserProfile(user, userInfo, server).catch((error) => console.error('OAuth profile sync error:', error));
-          const loginResult = await this.doLoginUser(user, user[this.options.emailField], response, { 
+          endTurn?.();
+          endTurn = undefined;
+          await this.syncUserProfile(user, userInfo, server).catch((error) => console.error('OAuth profile sync error:', error?.detail ? error.stack : error));
+          const loginResult = await this.doLoginUser(user, user[this.adminforth.config.auth.usernameField] || user[this.options.emailField], response, { 
             headers, 
             cookies, 
             requestUrl,
@@ -541,14 +564,18 @@ export default class OAuthPlugin extends AdminForthPlugin {
             body: {},
             response
           }, userInfo.email);
-          clearNonceCookie(this.adminforth, response);
+          clearNonceCookie(this.adminforth, response, providerState.flowId);
           return loginResult;
         } catch (error) {
-          console.error('OAuth authentication error:', error);
+          console.error('OAuth authentication error:', error?.detail ? error.stack : error);
           response.setStatus(400);
           return { 
-            error: `Authentication failed: ${error}`
+            error: error instanceof IdentityAlreadyConnectedError
+              ? error.message
+              : 'Could not complete the sign-in. Please start it again or contact your administrator'
           };
+        } finally {
+          endTurn?.();
         }
       }
     });
